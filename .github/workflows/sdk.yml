@@ -255,6 +255,9 @@ jobs:
             else
               platform_status[$platform]="fail"
               platform_reason[$platform]="$(tail -n 5 /tmp/${platform}-smoke.log | tr '\n' ' ')"
+              echo "----- ${platform} smoke log -----" >&2
+              cat /tmp/${platform}-smoke.log >&2
+              echo "----- end ${platform} smoke log -----" >&2
               failed=1
             fi
           done

@@ -1,27 +1,34 @@
 import uniffi.streampay.*
 
-/**
- * Smoke coverage for the generated UniFFI surface. Each function below maps to one
- * cell of the CI matrix (platform x binding surface); see sdks/mobile/README.md.
- */
-
-/** A transport that returns a canned contract error so error mapping can be exercised. */
+/** Canned XDR responses so the smoke cells can run end to end. */
 class SmokeTransport : RpcReadTransport {
     override fun simulate(contractId: String, functionName: String, argsJson: String): String {
-        return ""
+        return when (functionName) {
+            "get_stream" -> "AAAAEQAAAAEAAAALAAAADwAAAApjYW5jZWxhYmxlAAAAAAAAAAAAAAAAAA8AAAAHZGVwb3NpdAAAAAAKAEGJN0vGp++dsi0OVgQYkwAAAA8AAAAIZW5kX3RpbWUAAAAFAAAAAAAAA+gAAAAPAAAAAmlkAAAAAAAFAAAAAAAAAAEAAAAPAAAACXJlY2lwaWVudAAAAAAAABIAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAPAAAABnNlbmRlcgAAAAAAEgAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAA8AAAAKc3RhcnRfdGltZQAAAAAABQAAAAAAAAAAAAAADwAAAAZzdGF0dXMAAAAAABAAAAABAAAAAQAAAA8AAAAGQWN0aXZlAAAAAAAPAAAABXRva2VuAAAAAAAAEgAAAAFI8ba4vA1g9xQN1JthIPuvPNurKtrupjExPZ8LrpUy8QAAAA8AAAAKdXNlX29yYWNsZQAAAAAAAAAAAAAAAAAPAAAACXdpdGhkcmF3bgAAAAAAAAoAAAAAAAAAAAAAAAAAAAAA"
+            "available" -> "AAAACgAAAAAAAAAAAAAAAAAAACo="
+            "recipient_streams", "sender_streams" -> "AAAAEAAAAAEAAAAA"
+            else -> ""
+        }
+    }
+}
+
+/** A transport that returns a canned contract error (code 5) so error mapping can be exercised. */
+class ErrorTransport : RpcReadTransport {
+    override fun simulate(contractId: String, functionName: String, argsJson: String): String {
+        return "AAAAAgAAAAAAAAAF"
     }
 }
 
 /** Client construction cell. */
-@Suppress("UNUSED_VARIABLE")
 fun streamPayClientConstructionSmoke() {
     val transport = SmokeTransport()
     val client = StreamPayMobile("C...YOUR_CONTRACT", transport)
+    client.toString()
 }
 
 /** Read call encoding cell. */
-@Suppress("UNUSED_VARIABLE")
-fun streamPayReadCallEncodingSmoke(client: StreamPayMobile) {
+fun streamPayReadCallEncodingSmoke() {
+    val client = StreamPayMobile("C...YOUR_CONTRACT", SmokeTransport())
     val stream = client.getStream(1uL)
     val id: ULong = stream.id
     val status = stream.status
@@ -37,34 +44,37 @@ fun streamPayReadCallEncodingSmoke(client: StreamPayMobile) {
         0u,
         50u,
     )
+    if (available != "42") throw IllegalStateException("available mismatch: $available")
 }
 
 /** Error mapping cell. */
-@Suppress("UNUSED_VARIABLE")
-fun streamPayErrorMappingSmoke(client: StreamPayMobile) {
+fun streamPayErrorMappingSmoke() {
+    val client = StreamPayMobile("C...YOUR_CONTRACT", ErrorTransport())
     try {
         client.getStream(2uL)
-    } catch (e: StreamPayError) {
-        val code = e.code()
-        val name = e.name()
-        val mapped: StreamPayError = e
+    } catch (e: StreamPayException) {
+        // code 5 maps to StreamNotActive
+        if (e !is StreamPayException.StreamNotActive) {
+            throw IllegalStateException("expected StreamNotActive, got ${e::class}")
+        }
     }
 }
 
 /** Vector conformance subset cell. */
-@Suppress("UNUSED_VARIABLE")
-fun streamPayVectorConformanceSmoke(client: StreamPayMobile) {
+fun streamPayVectorConformanceSmoke() {
+    val client = StreamPayMobile("C...YOUR_CONTRACT", SmokeTransport())
     val view = client.decodeGetStream(
         "AAAAEQAAAAEAAAALAAAADwAAAApjYW5jZWxhYmxlAAAAAAAAAAAAAAAAAA8AAAAHZGVwb3NpdAAAAAAKAEGJN0vGp++dsi0OVgQYkwAAAA8AAAAIZW5kX3RpbWUAAAAFAAAAAAAAA+gAAAAPAAAAAmlkAAAAAAAFAAAAAAAAAAEAAAAPAAAACXJlY2lwaWVudAAAAAAAABIAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAPAAAABnNlbmRlcgAAAAAAEgAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAA8AAAAKc3RhcnRfdGltZQAAAAAABQAAAAAAAAAAAAAADwAAAAZzdGF0dXMAAAAAABAAAAABAAAAAQAAAA8AAAAGQWN0aXZlAAAAAAAPAAAABXRva2VuAAAAAAAAEgAAAAFI8ba4vA1g9xQN1JthIPuvPNurKtrupjExPZ8LrpUy8QAAAA8AAAAKdXNlX29yYWNsZQAAAAAAAAAAAAAAAAAPAAAACXdpdGhkcmF3bgAAAAAAAAoAAAAAAAAAAAAAAAAAAAAA",
     )
     val id: ULong = view.id
     val deposit: String = view.deposit
+    if (deposit != "340282366920938463463374607431768211") throw IllegalStateException("deposit mismatch")
 }
 
-/** Aggregated entry point kept for backwards compatibility with the smoke script. */
-@Suppress("UNUSED_VARIABLE")
-fun streamPaySmoke(client: StreamPayMobile) {
-    streamPayReadCallEncodingSmoke(client)
-    streamPayErrorMappingSmoke(client)
-    streamPayVectorConformanceSmoke(client)
+fun main() {
+    streamPayClientConstructionSmoke()
+    streamPayReadCallEncodingSmoke()
+    streamPayErrorMappingSmoke()
+    streamPayVectorConformanceSmoke()
+    println("Kotlin smoke OK")
 }
