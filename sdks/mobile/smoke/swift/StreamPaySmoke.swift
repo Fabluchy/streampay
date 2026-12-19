@@ -65,7 +65,7 @@ func streamPayErrorMappingSmoke() throws {
         throw NSError(domain: "smoke", code: 2, userInfo: [NSLocalizedDescriptionKey: "expected error, got success"])
     } catch let e as StreamPayError {
         switch e {
-        case .StreamNotActive:
+        case .StreamNotActive(_):
             break
         default:
             throw NSError(domain: "smoke", code: 3, userInfo: [NSLocalizedDescriptionKey: "expected StreamNotActive, got \(e)"])
@@ -93,10 +93,15 @@ func runAll() throws {
     try streamPayVectorConformanceSmoke()
 }
 
-do {
-    try runAll()
-    print("Swift smoke OK")
-} catch {
-    print("Swift smoke FAILED: \(error)")
-    exit(1)
+@main
+struct StreamPaySmokeMain {
+    static func main() {
+        do {
+            try runAll()
+            print("Swift smoke OK")
+        } catch {
+            print("Swift smoke FAILED: \(error)")
+            exit(1)
+        }
+    }
 }
